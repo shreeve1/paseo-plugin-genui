@@ -56,6 +56,14 @@ export function GenUiSettingsScreen({ theme }: PluginSurfaceProps) {
 
       <SettingsSection title="Files">
         <SettingsCard>
+          <SettingsSwitch
+            label="Open Markdown links in Preview"
+            hint="Removes line numbers from Markdown file links and File() chips so they open in formatted Preview instead of raw Source."
+            value={values.stripMarkdownLineLinks}
+            onValueChange={(stripMarkdownLineLinks) => {
+              void save({ ...values, stripMarkdownLineLinks }, revision);
+            }}
+          />
           <SettingsInput
             label="Extra folders"
             hint="Comma-separated folders, besides the workspace, thread storage and /tmp, that Load, Snippet and Image can read."

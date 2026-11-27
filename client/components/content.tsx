@@ -8,6 +8,7 @@ import { parseListRows } from "../../shared/logic/explain-logic";
 import { resolveIconName } from "../../shared/logic/icons";
 import { entityKind, imageRef, inlineFacts, sourceLinks } from "../../shared/logic/references-model";
 import { finiteNumber, isNode, list, optionalText, text, tone, type Props } from "../../shared/logic/values";
+import { isMarkdownFilePath, stripMarkdownLineSuffix } from "../../shared/markdown-links";
 import { InlineMarkdown, MarkdownText } from "../markdown";
 import { ErrorLine, RenderNode } from "../node-renderer";
 import { InTableContext, propsKey, toneColor, toneMutedColor, useUiRuntime, type ImageUrl } from "../runtime";
@@ -337,9 +338,10 @@ export function Image({ props }: { props: Props }) {
 }
 
 export function File({ props }: { props: Props }) {
-  const { theme, openFile } = useUiRuntime();
-  const filePath = text(props.path);
-  const line = finiteNumber(props.line);
+  const { theme, openFile, stripMarkdownLineLinks } = useUiRuntime();
+  const path = text(props.path);
+  const filePath = stripMarkdownLineLinks ? stripMarkdownLineSuffix(path) : path;
+  const line = stripMarkdownLineLinks && isMarkdownFilePath(filePath) ? null : finiteNumber(props.line);
   const label = line !== null ? `${filePath}:${Math.round(line)}` : filePath;
 
   const onWeb = Platform.OS === "web";

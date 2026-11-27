@@ -1,5 +1,6 @@
 import type { PluginTimelineItem } from "@getpaseo/plugin";
 import { findFences } from "./fallback";
+import { hasMarkdownLineReference } from "./markdown-links";
 
 export const GENUI_BLOCK_KIND = "genui-block";
 export const GENUI_TEXT_KIND = "genui-text";
@@ -51,7 +52,9 @@ export function splitTimelineMessage(
   messageId?: string,
 ): { items: PluginTimelineItem[] } | undefined {
   const segments = segmentMessage(text, phase);
-  if (!segments.some((segment) => segment.kind === "fence")) return undefined;
+  if (!segments.some((segment) => segment.kind === "fence") && !hasMarkdownLineReference(text)) {
+    return undefined;
+  }
 
   const items: PluginTimelineItem[] = [];
   segments.forEach((segment) => {

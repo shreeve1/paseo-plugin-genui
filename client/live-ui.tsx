@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { openExternalUrl, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { openExternalUrl, usePaseo, useSettings, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { Icon, copyText, useRevealedText, useToast } from "@getpaseo/plugin/client/react-native";
 import { Markdown } from "@getpaseo/plugin/client/ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,16 +7,17 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   collectLoads,
   compileStreaming,
-  dataKey,
   evaluate,
   initialState,
   type LoadedData,
   type Program,
 } from "../shared/core";
 import type { Action, Diagnostic, Value } from "../shared/core/types";
-import type { GenUiBlockData, GenUiTextData } from "../shared/rpc";
-import { useAudioLoader, useImageLoader, useLoadedData, useTextLoader, type FileScope } from "./loaders";
 import { composeReply } from "../shared/logic/reply";
+import { isMarkdownFilePath, stripMarkdownLineLinksInText, stripMarkdownLineSuffix } from "../shared/markdown-links";
+import type { GenUiBlockData, GenUiTextData } from "../shared/rpc";
+import { genuiSettings } from "../shared/settings";
+import { useAudioLoader, useImageLoader, useLoadedData, useTextLoader, type FileScope } from "./loaders";
 import { RenderNodes } from "./render";
 import { clearQueue, queueOf, setQueued as setQueuedFor, useReplyQueue } from "./reply-queue";
 import { UiRuntimeContext, type UiRuntime } from "./runtime";
@@ -42,6 +43,7 @@ export function LiveUi({
   data,
   send,
   openFile,
+  stripMarkdownLineLinks = false,
   loadImage,
   readText,
   loadAudio,
@@ -61,6 +63,7 @@ export function LiveUi({
   data?: ReadonlyMap<string, LoadedData>;
   send(text: string): Promise<void>;
   openFile: UiRuntime["openFile"];
+  stripMarkdownLineLinks?: boolean;
   loadImage: UiRuntime["loadImage"];
   readText: UiRuntime["readText"];
   loadAudio: UiRuntime["loadAudio"];
@@ -146,7 +149,13 @@ export function LiveUi({
   const runtime = useMemo<UiRuntime>(
     () => ({
       setValue,
-      openFile,
+      stripMarkdownLineLinks,
+      openFile: stripMarkdownLineLinks && openFile
+        ? (path, line) => {
+            const target = stripMarkdownLineSuffix(path);
+            return openFile(target, isMarkdownFilePath(target) ? undefined : line);
+          }
+        : openFile,
       loadImage,
       readText,
       loadAudio,
@@ -172,6 +181,7 @@ export function LiveUi({
     [
       setValue,
       openFile,
+      stripMarkdownLineLinks,
       loadImage,
       readText,
       loadAudio,
@@ -403,6 +413,7 @@ export function SpecBlockView({
   scope,
   send,
   openFile,
+  stripMarkdownLineLinks,
   playAudio,
   theme,
   compact,
@@ -415,6 +426,7 @@ export function SpecBlockView({
   scope: FileScope;
   send(text: string): Promise<void>;
   openFile: UiRuntime["openFile"];
+  stripMarkdownLineLinks?: boolean;
   playAudio: UiRuntime["playAudio"];
   theme: PluginTheme;
   compact: boolean;
@@ -484,6 +496,7 @@ export function SpecBlockView({
       data={data}
       send={send}
       openFile={openFile}
+      stripMarkdownLineLinks={stripMarkdownLineLinks}
       loadImage={loadImage}
       readText={readText}
       loadAudio={loadAudio}
@@ -498,6 +511,11 @@ export function SpecBlockView({
   );
 }
 
+function useStripMarkdownLineLinks(): boolean {
+  const settings = useSettings(genuiSettings);
+  return settings.status === "ready" && settings.values.stripMarkdownLineLinks;
+}
+
 export function TimelineBlockItem({
   agentId,
   item,
@@ -509,6 +527,7 @@ export function TimelineBlockItem({
   playAudio: UiRuntime["playAudio"];
 }) {
   const paseo = usePaseo();
+  const stripMarkdownLineLinks = useStripMarkdownLineLinks();
   const { language, code, complete, fenceIndex, messageId } = item.data;
   const stateKey = `paseo.genui:${agentId}:${messageId ?? timestamp.getTime()}:${fenceIndex}`;
 
@@ -531,6 +550,7 @@ export function TimelineBlockItem({
       scope={{ agentId }}
       send={send}
       openFile={layout.platform === "web" ? openWorkspaceFile : null}
+      stripMarkdownLineLinks={stripMarkdownLineLinks}
       playAudio={playAudio}
       theme={theme}
       compact={layout.compact}
@@ -539,12 +559,14 @@ export function TimelineBlockItem({
   );
 }
 
-export function TimelineTextItem({
-  item,
-  theme,
-  layout,
-}: PluginTimelineItemProps<GenUiTextData>) {
-  const revealed = useRevealedText(item.data.text, item.data.phase ?? "complete");
+export function TimelineTextItem({ item }: PluginTimelineItemProps<GenUiTextData>) {
+  const stripMarkdownLineLinks = useStripMarkdownLineLinks();
+  const { text, phase = "complete" } = item.data;
+  const displayText = useMemo(
+    () => stripMarkdownLineLinks ? stripMarkdownLineLinksInText(text) : text,
+    [stripMarkdownLineLinks, text],
+  );
+  const revealed = useRevealedText(displayText, phase);
   // Paseo's own renderer and testID give this text the host's links, selection and copy, and plugin styles such as Chat Polish.
   return (
     <View testID="assistant-message">

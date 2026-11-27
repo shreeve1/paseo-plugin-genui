@@ -17,6 +17,7 @@ export interface UiRuntime {
   setValue(name: string, value: Value): void;
   run(actions: readonly Action[]): Promise<void>;
   openFile: ((path: string, line?: number) => boolean | Promise<boolean>) | null;
+  stripMarkdownLineLinks: boolean;
   loadImage: ((src: string) => Promise<ImageUrl>) | null;
   readText: ((path: string) => Promise<TextFile>) | null;
   loadAudio: ((src: string) => Promise<ImageUrl>) | null;

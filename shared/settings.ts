@@ -9,6 +9,7 @@ export const genuiSettings = defineSettings({
     autoInstructions: z.boolean().default(true),
     webLookups: z.boolean().default(true),
     extraFolders: z.string().default(""),
+    stripMarkdownLineLinks: z.boolean().default(false),
   }),
 });
 
