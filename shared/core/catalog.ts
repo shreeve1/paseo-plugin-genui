@@ -154,7 +154,7 @@ export const COMPONENTS = {
       { name: "rows", kind: "list" },
       comments,
     ],
-    summary: "rows: lists of values or components",
+    summary: "compact cells (short labels/numbers/badges, 2-5 cols); use List or Details for multi-sentence items; rows: lists of values or components",
   },
   Chart: {
     group: "Data",
